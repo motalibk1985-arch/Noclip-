@@ -1,0 +1,86 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Config (adjust to match your game's balance)
+local DEFAULT_SPEED = 16
+local BOOST_SPEED = 32
+local DEFAULT_JUMP = 50
+local BOOST_JUMP = 85
+
+local state = {
+	speed = false,
+	jump = false,
+	noclip = false,
+}
+
+-- UI setup
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "DevMovementMenu"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(190, 150)
+frame.Position = UDim2.fromOffset(20, 120)
+frame.BackgroundColor3 = Color3.fromRGB(28, 30, 36)
+frame.BorderSizePixel = 0
+frame.Parent = screenGui
+
+local function makeToggle(text, order, key, onToggle)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -16, 0, 34)
+	btn.Position = UDim2.fromOffset(8, 8 + (order * 42))
+	btn.BackgroundColor3 = Color3.fromRGB(55, 60, 72)
+	btn.TextColor3 = Color3.fromRGB(240, 242, 245)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 14
+	btn.Text = text .. ": OFF"
+	btn.Parent = frame
+
+	btn.MouseButton1Click:Connect(function()
+		state[key] = not state[key]
+		btn.Text = text .. ": " .. (state[key] and "ON" or "OFF")
+		btn.BackgroundColor3 = state[key] and Color3.fromRGB(46, 125, 50) or Color3.fromRGB(55, 60, 72)
+		if onToggle then
+			onToggle(state[key])
+		end
+	end)
+end
+
+local function applyHumanoidStats()
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+
+	hum.WalkSpeed = state.speed and BOOST_SPEED or DEFAULT_SPEED
+	if hum.UseJumpPower then
+		hum.JumpPower = state.jump and BOOST_JUMP or DEFAULT_JUMP
+	else
+		hum.JumpHeight = state.jump and 14 or 7.2
+	end
+end
+
+makeToggle("Speed", 0, "speed", applyHumanoidStats)
+makeToggle("Jump", 1, "jump", applyHumanoidStats)
+makeToggle("Noclip", 2, "noclip", nil)
+
+player.CharacterAdded:Connect(function()
+	task.wait(0.2)
+	applyHumanoidStats()
+end)
+
+-- Collision toggle (Studio testing only)
+RunService.Stepped:Connect(function()
+	if not state.noclip then return end
+	local char = player.Character
+	if not char then return end
+
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+		end
+	end
+end)
